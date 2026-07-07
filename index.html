@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Damas Premium 8x8 - Arena IA</title>
+    <title>Damas Premium Professor Moreira - Arena IA</title>
     <!-- Tailwind CSS para design ágil e responsivo -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -101,6 +101,29 @@
             background: #475569;
             border-radius: 99px;
         }
+
+
+        /* Melhorias Professor Moreira: mobile, acessibilidade e brilho premium */
+        .pm-badge {
+            background: linear-gradient(135deg, rgba(245,158,11,.22), rgba(244,63,94,.18));
+            border: 1px solid rgba(245,158,11,.28);
+        }
+        .legal-target { box-shadow: inset 0 0 0 999px rgba(16,185,129,.10); }
+        .danger-target { box-shadow: inset 0 0 0 999px rgba(239,68,68,.10); }
+        .board-wrap { touch-action: manipulation; }
+        @media (max-width: 640px) {
+            header { position: static !important; padding: 10px 12px !important; }
+            header .max-w-7xl { justify-content: center; }
+            header h1 { font-size: 1.05rem !important; text-align: center; }
+            header p { text-align: center; }
+            main { padding: 10px !important; gap: 12px !important; }
+            .rounded-3xl { border-radius: 18px !important; }
+            #turnIndicator { max-width: 96vw; padding: 10px 12px; }
+            .board-container-style { max-width: 96vw; padding: 8px !important; }
+            .piece { width: 82% !important; height: 82% !important; }
+            #moveHistory { max-height: 130px; }
+            .theme-btn { padding-left: 8px !important; padding-right: 8px !important; }
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans theme-wood transition-all duration-300">
@@ -115,8 +138,8 @@
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl font-black tracking-wider bg-gradient-to-r from-amber-400 to-rose-500 bg-clip-text text-transparent">Damas Premium 8x8</h1>
-                    <p class="text-[10px] text-slate-400 tracking-wider">MODO INTELIGÊNCIA ARTIFICIAL</p>
+                    <h1 class="text-xl font-black tracking-wider bg-gradient-to-r from-amber-400 to-rose-500 bg-clip-text text-transparent">Damas Premium Professor Moreira</h1>
+                    <p class="text-[10px] text-slate-400 tracking-wider">JOGO DE DAMAS • IA • MOBILE</p>
                 </div>
             </div>
             
@@ -135,6 +158,8 @@
                 </button>
                 <button id="btnRegras" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold transition-all">Regras</button>
                 <button id="btnNovoJogo" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-slate-950 font-black rounded-xl text-sm shadow-lg transition-all transform active:scale-95">Reiniciar</button>
+                <button id="btnUndo" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold transition-all">Voltar Lance</button>
+                <button id="btnDica" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-sm shadow-lg transition-all transform active:scale-95">Dica</button>
             </div>
         </div>
     </header>
@@ -221,7 +246,7 @@
             </div>
 
             <!-- Tabuleiro Físico -->
-            <div class="w-full max-w-[500px] bg-slate-950 p-2.5 md:p-4 rounded-3xl shadow-2xl border-4 board-container-style relative transition-colors duration-300">
+            <div class="w-full max-w-[500px] bg-slate-950 p-2.5 md:p-4 rounded-3xl shadow-2xl border-4 board-container-style board-wrap relative transition-colors duration-300">
                 <div id="board" class="board-grid grid grid-cols-8 grid-rows-8 w-full select-none cursor-pointer overflow-hidden rounded-2xl">
                     <!-- Gerado de forma dinâmica por JS -->
                 </div>
@@ -240,6 +265,16 @@
                 </div>
             </div>
 
+            <div class="pm-badge p-4 rounded-2xl text-xs text-slate-200 leading-relaxed shrink-0 space-y-2">
+                <p class="font-black text-amber-300 uppercase tracking-wider">Painel do Jogador</p>
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><span class="text-slate-400">Capturas</span><br><b id="statCapturas">0</b></div>
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><span class="text-slate-400">Damas</span><br><b id="statDamas">0</b></div>
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><span class="text-slate-400">Lances</span><br><b id="statLances">0</b></div>
+                    <div class="bg-slate-950/70 rounded-xl p-2 border border-slate-800"><span class="text-slate-400">Modo</span><br><b id="statModo">IA</b></div>
+                </div>
+            </div>
+
             <!-- Info Útil -->
             <div class="bg-gradient-to-r from-amber-500/10 to-rose-500/10 border border-amber-500/20 p-4 rounded-2xl text-[11px] text-amber-200/90 leading-relaxed shrink-0 space-y-1">
                 <p class="font-extrabold text-amber-400 flex items-center gap-1">
@@ -255,11 +290,11 @@
 
     <!-- Rodapé -->
     <footer class="bg-slate-950 py-3 text-center text-[10px] text-slate-600 border-t border-slate-900 tracking-wider">
-        © Damas Clássicas Arena Premium - IA Avançada e Regras Oficiais Completas.
+        © Curso de Contabilidade Professor Moreira • Jogo de Damas Premium • Mobile e Desktop.
     </footer>
 
     <!-- Modal de Regras -->
-    <div id="modalRegras" class="fixed inset-0 bg-slate-955/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
+    <div id="modalRegras" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
         <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative transform scale-95 transition-transform duration-300">
             <button id="btnCloseRegras" class="absolute top-4 right-4 text-slate-400 hover:text-slate-100 transition-colors">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -290,7 +325,7 @@
     </div>
 
     <!-- Modal Fim de Jogo -->
-    <div id="modalFimJogo" class="fixed inset-0 bg-slate-955/95 backdrop-blur-lg z-50 flex items-center justify-center p-4 hidden">
+    <div id="modalFimJogo" class="fixed inset-0 bg-slate-950/95 backdrop-blur-lg z-50 flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-8 text-center shadow-2xl transform scale-95 transition-all">
             <div class="w-16 h-16 bg-amber-500/20 border border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto mb-5 animate-bounce">
                 <svg class="w-10 h-10 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -385,6 +420,22 @@
 
         const SFX = new SoundEngine();
 
+        // Elementos principais: evita erro em navegadores que não criam variáveis globais pelos IDs
+        const boardEl = document.getElementById('board');
+        const btnSound = document.getElementById('btnSound');
+        const btnRegras = document.getElementById('btnRegras');
+        const btnNovoJogo = document.getElementById('btnNovoJogo');
+        const btnUndo = document.getElementById('btnUndo');
+        const btnDica = document.getElementById('btnDica');
+        const btnCloseRegras = document.getElementById('btnCloseRegras');
+        const btnFecharModal = document.getElementById('btnFecharModal');
+        const btnFecharFim = document.getElementById('btnFecharFim');
+        const btnJogarNovamente = document.getElementById('btnJogarNovamente');
+        const modalRegras = document.getElementById('modalRegras');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
+
         // --- ENUMERADOR DE PEÇAS ---
         const EMPTY = 0;
         const LIGHT = 1;     // Claras comum
@@ -409,6 +460,8 @@
         let capturedInTurn = [];   // Coordenadas de peças puladas neste turno (ficarão apagadas no fim do lance)
         let comboPiece = null;     // Coordenadas da peça no meio do combo
         let gameOver = false;
+        let undoStack = [];
+        let totalLances = 0;
 
         // --- STREAMING_CHUNK:Algoritmo de cálculo de capturas com a lei da maioria... ---
 
@@ -662,6 +715,20 @@
                 comboBadge.classList.add('hidden');
             }
 
+            // Estatísticas rápidas
+            const statCapturas = document.getElementById('statCapturas');
+            const statDamas = document.getElementById('statDamas');
+            const statLances = document.getElementById('statLances');
+            const statModo = document.getElementById('statModo');
+            if (statCapturas) statCapturas.textContent = String(darkLost);
+            if (statDamas) {
+                let kings = 0;
+                for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) if (boardState[rr][cc] === LIGHT_KING) kings++;
+                statDamas.textContent = String(kings);
+            }
+            if (statLances) statLances.textContent = String(totalLances);
+            if (statModo) statModo.textContent = gameMode === 'ai' ? 'IA' : '2 Jogadores';
+
             // Grelha do Tabuleiro
             const boardEl = document.getElementById('board');
             boardEl.innerHTML = '';
@@ -802,8 +869,46 @@
         }
 
         // --- STREAMING_CHUNK:Execução e cálculo de lances... ---
+        function saveUndoSnapshot() {
+            undoStack.push({
+                boardState: boardState.map(row => [...row]),
+                currentTurn,
+                selectedPiece: selectedPiece ? {...selectedPiece} : null,
+                forcedCaptures: JSON.parse(JSON.stringify(forcedCaptures)),
+                currentPaths: JSON.parse(JSON.stringify(currentPaths)),
+                movesMadeInTurn: JSON.parse(JSON.stringify(movesMadeInTurn)),
+                capturedInTurn: JSON.parse(JSON.stringify(capturedInTurn)),
+                comboPiece: comboPiece ? {...comboPiece} : null,
+                gameOver,
+                totalLances
+            });
+            if (undoStack.length > 30) undoStack.shift();
+        }
+
+        function restoreUndoSnapshot() {
+            const snap = undoStack.pop();
+            if (!snap) {
+                logMove('Nenhum lance anterior para voltar.');
+                return;
+            }
+            boardState = snap.boardState.map(row => [...row]);
+            currentTurn = snap.currentTurn;
+            selectedPiece = snap.selectedPiece;
+            forcedCaptures = snap.forcedCaptures;
+            currentPaths = snap.currentPaths;
+            movesMadeInTurn = snap.movesMadeInTurn;
+            capturedInTurn = snap.capturedInTurn;
+            comboPiece = snap.comboPiece;
+            gameOver = snap.gameOver;
+            totalLances = snap.totalLances;
+            document.getElementById('modalFimJogo').classList.add('hidden');
+            updateUI();
+            logMove('↩ Lance anterior restaurado.');
+        }
+
         // Aplicar a jogada efetuada
         function makeMove(move) {
+            if (movesMadeInTurn.length === 0) saveUndoSnapshot();
             const { from, to, captured } = move;
             const val = boardState[from.r][from.c];
 
@@ -873,6 +978,8 @@
                     logMove(`${sideName} (${pName}): ${getCoordsLabel(firstStep.from)} ➔ ${getCoordsLabel(lastPos)}`);
                 }
             }
+
+            totalLances++;
 
             // Resetar estados do turno
             capturedInTurn = [];
@@ -1089,6 +1196,8 @@
             capturedInTurn = [];
             movesMadeInTurn = [];
             gameOver = false;
+            undoStack = [];
+            totalLances = 0;
 
             // Colocar pretas no topo
             for (let r = 0; r < 3; r++) {
@@ -1135,6 +1244,42 @@
                 title.className = "text-3xl font-black text-slate-400 mb-2";
                 msg.textContent = gameMode === 'ai' ? "A Inteligência Artificial levou a melhor desta vez. Tenta novamente!" : "Parabéns! Vitória indiscutível das pretas.";
                 logMove("★ FIM: Vitória das Escuras!");
+            }
+        }
+
+        function mostrarDica() {
+            if (gameOver) return;
+            if (gameMode === 'ai' && currentTurn === PLAYER_DARK) {
+                logMove('Aguarde a jogada da IA.');
+                return;
+            }
+            updateForcedCaptures(currentTurn);
+            let dica = null;
+            if (forcedCaptures.length > 0) {
+                dica = forcedCaptures[0];
+                selectedPiece = {...dica.from};
+                updateUI();
+                logMove(`💡 Dica: captura obrigatória de ${getCoordsLabel(dica.from)} para ${getCoordsLabel(dica.to)}.`);
+                return;
+            }
+            let melhores = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const piece = boardState[r][c];
+                    const isPieceOfPlayer = (currentTurn === PLAYER_LIGHT && piece > 0) || (currentTurn === PLAYER_DARK && piece < 0);
+                    if (isPieceOfPlayer) melhores.push(...getNormalMovesForPiece(r, c));
+                }
+            }
+            if (melhores.length) {
+                // Prioriza avançar para coroação e controlar centro
+                melhores.sort((a,b) => {
+                    const score = m => (currentTurn === PLAYER_LIGHT ? (7-m.to.r) : m.to.r) + (3.5 - Math.abs(3.5-m.to.c));
+                    return score(b)-score(a);
+                });
+                dica = melhores[0];
+                selectedPiece = {...dica.from};
+                updateUI();
+                logMove(`💡 Dica: mova ${getCoordsLabel(dica.from)} para ${getCoordsLabel(dica.to)}.`);
             }
         }
 
@@ -1200,6 +1345,9 @@
         btnNovoJogo.addEventListener('click', () => {
             initGame();
         });
+
+        btnUndo.addEventListener('click', restoreUndoSnapshot);
+        btnDica.addEventListener('click', mostrarDica);
 
         // Inicialização Global
         window.onload = function() {
