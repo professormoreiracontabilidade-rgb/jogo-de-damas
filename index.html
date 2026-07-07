@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Damas Premium 8x8 - Arena IA</title>
+    <!-- Tailwind CSS para design ágil e responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --sq-light: #eed9c4;
+            --sq-dark: #4a3728;
+            --sq-glow: rgba(245, 158, 11, 0.4);
+            --board-border: #2d1e15;
+        }
+
+        .theme-wood {
+            --sq-light: #f0dcb9;
+            --sq-dark: #5c3c24;
+            --sq-glow: rgba(245, 158, 11, 0.4);
+            --board-border: #3d2516;
+        }
+
+        .theme-cyber {
+            --sq-light: #1e1e38;
+            --sq-dark: #09090e;
+            --sq-glow: rgba(236, 72, 153, 0.4);
+            --board-border: #3b0764;
+        }
+
+        .theme-luxury {
+            --sq-light: #f3f4f6;
+            --sq-dark: #064e3b;
+            --sq-glow: rgba(234, 179, 8, 0.4);
+            --board-border: #022c22;
+        }
+
+        .board-grid {
+            aspect-ratio: 1 / 1;
+        }
+
+        /* Estilização suave para as peças */
+        .piece {
+            transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s ease;
+        }
+
+        .piece-light {
+            background: radial-gradient(circle, #ffffff 30%, #dcdcdc 100%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3), inset 0 -4px 6px rgba(0,0,0,0.2), inset 0 4px 6px rgba(255,255,255,0.6);
+        }
+        .piece-dark {
+            background: radial-gradient(circle, #3a3a3a 30%, #1a1a1a 100%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5), inset 0 -4px 6px rgba(0,0,0,0.4), inset 0 4px 6px rgba(255,255,255,0.15);
+        }
+        .piece-light.is-king {
+            background: radial-gradient(circle, #f9d976 10%, #e9b646 60%, #9a731c 100%);
+            box-shadow: 0 6px 10px rgba(212, 175, 55, 0.5), inset 0 -4px 6px rgba(0,0,0,0.3), inset 0 4px 6px rgba(255,255,255,0.6);
+        }
+        .piece-dark.is-king {
+            background: radial-gradient(circle, #555 10%, #2c3e50 60%, #0f172a 100%);
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.6), inset 0 -4px 6px rgba(0,0,0,0.5), inset 0 4px 6px rgba(255,255,255,0.2);
+        }
+
+        /* Peça marcada para ser comida no final do combo */
+        .piece-marked-dead {
+            opacity: 0.45;
+            filter: grayscale(80%) blur(0.5px);
+            background: radial-gradient(circle, #ef4444 10%, #7f1d1d 90%) !important;
+            box-shadow: 0 0 12px #ef4444 !important;
+        }
+
+        /* Animação de pulso para a peça em combo ativo */
+        @keyframes combo-pulse {
+            0%, 100% { box-shadow: 0 0 8px #f59e0b, inset 0 0 8px #f59e0b; transform: scale(1); }
+            50% { box-shadow: 0 0 20px #ef4444, inset 0 0 12px #ef4444; transform: scale(1.06); }
+        }
+        .combo-active-piece {
+            animation: combo-pulse 1.2s infinite ease-in-out;
+        }
+
+        @keyframes crown-glow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(255,215,0,0.6)); }
+            50% { transform: scale(1.1); filter: drop-shadow(0 0 8px rgba(255,215,0,0.9)); }
+        }
+        .king-crown {
+            animation: crown-glow 2s infinite ease-in-out;
+        }
+
+        .square-light-style { background-color: var(--sq-light); }
+        .square-dark-style { background-color: var(--sq-dark); }
+        .board-container-style { border-color: var(--board-border); }
+
+        /* Scrollbar customizada */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 99px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans theme-wood transition-all duration-300">
+
+    <!-- Cabeçalho Principal -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 py-3.5 px-6 shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-600 flex items-center justify-center shadow-md">
+                    <svg class="w-6 h-6 text-slate-950" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M5 4a2 2 0 012 2v6h6V6a2 2 0 114 0v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-wider bg-gradient-to-r from-amber-400 to-rose-500 bg-clip-text text-transparent">Damas Premium 8x8</h1>
+                    <p class="text-[10px] text-slate-400 tracking-wider">MODO INTELIGÊNCIA ARTIFICIAL</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <!-- Seletor de Temas -->
+                <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs">
+                    <button onclick="setTheme('wood')" class="px-2.5 py-1 rounded-lg hover:text-white transition-all theme-btn font-semibold text-amber-400" id="btn-theme-wood">Madeira</button>
+                    <button onclick="setTheme('cyber')" class="px-2.5 py-1 rounded-lg hover:text-white transition-all theme-btn font-semibold text-slate-400" id="btn-theme-cyber">Cyber</button>
+                    <button onclick="setTheme('luxury')" class="px-2.5 py-1 rounded-lg hover:text-white transition-all theme-btn font-semibold text-slate-400" id="btn-theme-luxury">Luxo</button>
+                </div>
+
+                <!-- Controlos de Som e Ações -->
+                <button id="btnSound" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-all border border-slate-700" title="Alternar som">
+                    <svg id="soundOnIcon" class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+                    <svg id="soundOffIcon" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>
+                </button>
+                <button id="btnRegras" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-sm font-semibold transition-all">Regras</button>
+                <button id="btnNovoJogo" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-slate-950 font-black rounded-xl text-sm shadow-lg transition-all transform active:scale-95">Reiniciar</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        
+        <!-- Painel Lateral Esquerdo: Modo e Estatísticas -->
+        <div class="lg:col-span-3 bg-slate-900/60 backdrop-blur border border-slate-800/80 p-5 rounded-3xl shadow-xl flex flex-col justify-between gap-6">
+            <div class="space-y-5">
+                <div>
+                    <h2 class="text-sm font-bold text-amber-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                        Parâmetros da Partida
+                    </h2>
+                    
+                    <div class="space-y-2.5">
+                        <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800 hover:border-slate-700 cursor-pointer transition-all">
+                            <input type="radio" name="gameMode" value="ai" checked class="w-4 h-4 text-amber-500 focus:ring-amber-500 bg-slate-900 border-slate-800">
+                            <div>
+                                <p class="font-bold text-sm text-slate-200">Contra a IA</p>
+                                <p class="text-[10px] text-slate-500">Combate estratégico</p>
+                            </div>
+                        </label>
+
+                        <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800 hover:border-slate-700 cursor-pointer transition-all">
+                            <input type="radio" name="gameMode" value="pvp" class="w-4 h-4 text-amber-500 focus:ring-amber-500 bg-slate-900 border-slate-800">
+                            <div>
+                                <p class="font-bold text-sm text-slate-200">Dois Jogadores</p>
+                                <p class="text-[10px] text-slate-500">Duelo local</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="aiDifficultyContainer" class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Grau de Dificuldade</label>
+                    <div class="grid grid-cols-3 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                        <button data-diff="easy" class="diff-btn py-1.5 text-xs font-bold rounded-lg border border-transparent transition-all">Fácil</button>
+                        <button data-diff="medium" class="diff-btn py-1.5 text-xs font-bold rounded-lg border border-transparent bg-amber-500/20 text-amber-400 transition-all">Médio</button>
+                        <button data-diff="hard" class="diff-btn py-1.5 text-xs font-bold rounded-lg border border-transparent transition-all">Difícil</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cemitério / Peças Capturadas -->
+            <div class="space-y-4 bg-slate-950 p-4 rounded-2xl border border-slate-800/80">
+                <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest text-center">Peças Derrotadas</h3>
+                
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-400">Pelo Computador:</span>
+                        <span id="lightLostCount" class="font-bold text-rose-500">0 / 12</span>
+                    </div>
+                    <div id="lightCemetery" class="flex flex-wrap gap-1 min-h-[24px] bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+                        <!-- Peças claras mortas ficam aqui -->
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/50">
+                        <span class="text-slate-400">Por Ti:</span>
+                        <span id="darkLostCount" class="font-bold text-emerald-500">0 / 12</span>
+                    </div>
+                    <div id="darkCemetery" class="flex flex-wrap gap-1 min-h-[24px] bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+                        <!-- Peças escuras mortas ficam aqui -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel Central: Tabuleiro -->
+        <div class="lg:col-span-6 flex flex-col items-center justify-center gap-4">
+            
+            <!-- Barra de Status do Turno & Combos -->
+            <div id="turnIndicator" class="w-full max-w-[500px] px-4 py-3 bg-slate-900/80 backdrop-blur rounded-2xl border border-slate-800/80 flex items-center justify-between shadow-xl">
+                <div class="flex items-center gap-2.5">
+                    <span id="turnColorBall" class="w-4.5 h-4.5 rounded-full bg-white border-2 border-slate-300 inline-block transition-all shadow-inner"></span>
+                    <span id="turnText" class="font-extrabold text-sm text-slate-200">A Carregar...</span>
+                </div>
+                
+                <!-- Tag de Capturas Múltiplas -->
+                <div id="comboBadge" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 text-xs font-black animate-pulse flex items-center gap-1 border border-rose-500/30">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span>COMBO ATIVO!</span>
+                </div>
+            </div>
+
+            <!-- Tabuleiro Físico -->
+            <div class="w-full max-w-[500px] bg-slate-950 p-2.5 md:p-4 rounded-3xl shadow-2xl border-4 board-container-style relative transition-colors duration-300">
+                <div id="board" class="board-grid grid grid-cols-8 grid-rows-8 w-full select-none cursor-pointer overflow-hidden rounded-2xl">
+                    <!-- Gerado de forma dinâmica por JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Painel Lateral Direito: Histórico das Jogadas de Turno -->
+        <div class="lg:col-span-3 bg-slate-900/60 backdrop-blur border border-slate-800/80 p-5 rounded-3xl shadow-xl flex flex-col justify-between gap-5">
+            <div class="flex flex-col flex-grow h-48 lg:h-auto min-h-0">
+                <h2 class="text-sm font-bold text-amber-400 uppercase tracking-wider mb-3 flex items-center gap-2 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Histórico de Jogadas
+                </h2>
+                <div id="moveHistory" class="flex-grow bg-slate-950 p-3.5 rounded-2xl border border-slate-800/80 overflow-y-auto text-xs space-y-1.5 text-slate-300 font-mono scrollbar-thin">
+                    <!-- Logs entram dinamicamente -->
+                </div>
+            </div>
+
+            <!-- Info Útil -->
+            <div class="bg-gradient-to-r from-amber-500/10 to-rose-500/10 border border-amber-500/20 p-4 rounded-2xl text-[11px] text-amber-200/90 leading-relaxed shrink-0 space-y-1">
+                <p class="font-extrabold text-amber-400 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    Lembretes Importantes:
+                </p>
+                <p>1. <span class="font-bold">Lei da Maioria:</span> Se tiveres várias direções de captura, és obrigado a escolher o caminho com mais capturas.</p>
+                <p>2. <span class="font-bold">Captura Traseira:</span> Peças comuns movem-se para a frente, mas <span class="underline">capturam para trás</span>.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="bg-slate-950 py-3 text-center text-[10px] text-slate-600 border-t border-slate-900 tracking-wider">
+        © Damas Clássicas Arena Premium - IA Avançada e Regras Oficiais Completas.
+    </footer>
+
+    <!-- Modal de Regras -->
+    <div id="modalRegras" class="fixed inset-0 bg-slate-955/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative transform scale-95 transition-transform duration-300">
+            <button id="btnCloseRegras" class="absolute top-4 right-4 text-slate-400 hover:text-slate-100 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <h3 class="text-lg font-black text-amber-400 mb-4 flex items-center gap-2">
+                <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Regras de Competição
+            </h3>
+            <div class="space-y-3.5 text-sm text-slate-300 max-h-[60vh] overflow-y-auto pr-2">
+                <p>O jogo cumpre rigorosamente as normas de Damas:</p>
+                <div class="border-l-2 border-amber-500 pl-3 py-1 bg-slate-950 rounded-r-lg">
+                    <strong class="text-amber-400">Lei da Maioria (Lei de Competição):</strong> Em caso de haver caminhos de capturas múltiplos, és obrigado a escolher o caminho que elimina a maior quantidade possível de peças do oponente.
+                </div>
+                <div class="border-l-2 border-amber-500 pl-3 py-1 bg-slate-950 rounded-r-lg">
+                    <strong class="text-amber-400">Captura Traseira:</strong> Peças comuns deslocam-se sempre para a frente, mas efetuam capturas tanto para a frente como para trás.
+                </div>
+                <div class="border-l-2 border-amber-500 pl-3 py-1 bg-slate-950 rounded-r-lg">
+                    <strong class="text-amber-400">Dama (Rei):</strong> Peça coroada que se desloca qualquer número de casas livres nas diagonais e captura a longa distância.
+                </div>
+                <div class="border-l-2 border-amber-500 pl-3 py-1 bg-slate-950 rounded-r-lg">
+                    <strong class="text-amber-400">Peças Capturadas em Espera:</strong> As peças puladas permanecem no tabuleiro até ao fim do combo para bloquear caminhos circulares ou saltos repetidos sobre a mesma peça.
+                </div>
+            </div>
+            <div class="mt-6 text-center">
+                <button id="btnFecharModal" class="px-6 py-2 bg-slate-800 hover:bg-slate-700 font-extrabold text-sm rounded-xl transition-all">Fechar regras</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Fim de Jogo -->
+    <div id="modalFimJogo" class="fixed inset-0 bg-slate-955/95 backdrop-blur-lg z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-8 text-center shadow-2xl transform scale-95 transition-all">
+            <div class="w-16 h-16 bg-amber-500/20 border border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto mb-5 animate-bounce">
+                <svg class="w-10 h-10 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+            </div>
+            <h3 class="text-3xl font-black text-amber-400 mb-2" id="winTitle">Vitória!</h3>
+            <p class="text-slate-300 mb-6 text-sm" id="winMessage">Excelente partida disputada!</p>
+            <div class="flex flex-col gap-3">
+                <button id="btnJogarNovamente" class="w-full py-3 bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-slate-950 font-black rounded-xl shadow-lg transition-transform active:scale-95">Nova Partida</button>
+                <button id="btnFecharFim" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 font-bold text-xs rounded-xl transition-colors text-slate-300 border border-slate-700">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logica Interna do Jogo -->
+    <script>
+        // --- GERADOR DE AUDIO AVANÇADO (Pitch adaptável de acordo com Combo) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playMove() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(280, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(140, this.ctx.currentTime + 0.1);
+
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.1);
+            }
+
+            playCapture(comboCount = 1) {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'triangle';
+                // Tom escala de acordo com o número do combo! Mais alto = mais divertido
+                const baseFreq = 160 + (comboCount * 90);
+                osc.frequency.setValueAtTime(baseFreq, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(baseFreq * 2.5, this.ctx.currentTime + 0.15);
+
+                gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            }
+
+            playKing() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const playNote = (freq, delay, duration) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + delay);
+                    gain.gain.setValueAtTime(0.1, now + delay);
+                    gain.gain.linearRampToValueAtTime(0.01, now + delay + duration);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + duration);
+                };
+                playNote(330, 0, 0.15);   // Mi
+                playNote(392, 0.08, 0.15); // Sol
+                playNote(523, 0.16, 0.3);  // Do
+            }
+        }
+
+        const SFX = new SoundEngine();
+
+        // --- ENUMERADOR DE PEÇAS ---
+        const EMPTY = 0;
+        const LIGHT = 1;     // Claras comum
+        const LIGHT_KING = 2;// Dama clara
+        const DARK = -1;     // Escuras comum
+        const DARK_KING = -2;// Dama escura
+
+        const PLAYER_LIGHT = 'L';
+        const PLAYER_DARK = 'D';
+
+        // --- ESTADO DO TABULEIRO E TURNO ---
+        let boardState = [];
+        let currentTurn = PLAYER_LIGHT;
+        let gameMode = 'ai';
+        let aiDifficulty = 'medium';
+        let selectedPiece = null; // {r, c}
+
+        // Listagem para capturas consecutivas
+        let forcedCaptures = [];   // Array de primeiros passos de caminhos de maior captura
+        let currentPaths = [];     // Todos os caminhos máximos encontrados para este turno
+        let movesMadeInTurn = [];  // Passos que o jogador deu neste turno
+        let capturedInTurn = [];   // Coordenadas de peças puladas neste turno (ficarão apagadas no fim do lance)
+        let comboPiece = null;     // Coordenadas da peça no meio do combo
+        let gameOver = false;
+
+        // --- STREAMING_CHUNK:Algoritmo de cálculo de capturas com a lei da maioria... ---
+
+        // Função DFS para descobrir todos os caminhos máximos de captura para uma peça
+        function getCapturePathsFrom(r, c, board, player, visitedCaptures = []) {
+            const piece = board[r][c];
+            if (piece === EMPTY) return [];
+
+            const isKing = Math.abs(piece) === 2;
+            const playerSign = piece > 0 ? 1 : -1;
+            const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+            let paths = [];
+
+            if (!isKing) {
+                // Peças comuns (capturam em todas as 4 direções, incluindo para trás!)
+                for (const [dr, dc] of dirs) {
+                    const targetR = r + dr;
+                    const targetC = c + dc;
+                    const landingR = r + 2 * dr;
+                    const landingC = c + 2 * dc;
+
+                    if (isValidCoords(landingR, landingC)) {
+                        const targetPiece = board[targetR][targetC];
+                        const landingPiece = board[landingR][landingC];
+
+                        // Deve conter oponente, não pode estar capturado já nesta sequência, e o destino deve estar vazio
+                        const isOpponent = targetPiece !== EMPTY && (targetPiece * playerSign < 0);
+                        const alreadyCaptured = visitedCaptures.some(v => v.r === targetR && v.c === targetC);
+
+                        if (isOpponent && !alreadyCaptured && landingPiece === EMPTY) {
+                            const step = {
+                                from: { r, c },
+                                to: { r: landingR, c: landingC },
+                                captured: { r: targetR, c: targetC }
+                            };
+
+                            // Simular o estado mudando a peça de lugar para prever novos saltos subsequentes
+                            const originalPiece = board[r][c];
+                            board[landingR][landingC] = originalPiece;
+                            board[r][c] = EMPTY;
+
+                            const nextPaths = getCapturePathsFrom(landingR, landingC, board, player, [...visitedCaptures, step.captured]);
+
+                            // Restaurar tabuleiro
+                            board[r][c] = originalPiece;
+                            board[landingR][landingC] = EMPTY;
+
+                            if (nextPaths.length === 0) {
+                                paths.push([step]);
+                            } else {
+                                for (const np of nextPaths) {
+                                    paths.push([step, ...np]);
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Damas (voam longas distâncias)
+                for (const [dr, dc] of dirs) {
+                    let step = 1;
+                    let targetFound = null;
+
+                    while (isValidCoords(r + step * dr, c + step * dc)) {
+                        const currR = r + step * dr;
+                        const currC = c + step * dc;
+                        const currPiece = board[currR][currC];
+
+                        if (currPiece !== EMPTY) {
+                            if (currPiece * playerSign > 0) {
+                                // Peça amigável bloqueia linha de visão
+                                break;
+                            } else {
+                                // Oponente na diagonal
+                                if (targetFound) {
+                                    // Bloqueado se houver segunda peça oponente na diagonal
+                                    break;
+                                } else {
+                                    const alreadyCaptured = visitedCaptures.some(v => v.r === currR && v.c === currC);
+                                    if (alreadyCaptured) {
+                                        break; // Peça já capturada funciona como obstáculo físico ainda
+                                    }
+                                    targetFound = { r: currR, c: currC };
+                                }
+                            }
+                        } else {
+                            // Espaço vazio
+                            if (targetFound) {
+                                const stepObj = {
+                                    from: { r, c },
+                                    to: { r: currR, c: currC },
+                                    captured: { ...targetFound }
+                                };
+
+                                // Simular o movimento da dama para os próximos saltos
+                                const originalPiece = board[r][c];
+                                board[currR][currC] = originalPiece;
+                                board[r][c] = EMPTY;
+
+                                const nextPaths = getCapturePathsFrom(currR, currC, board, player, [...visitedCaptures, stepObj.captured]);
+
+                                // Restaurar tabuleiro
+                                board[r][c] = originalPiece;
+                                board[currR][currC] = EMPTY;
+
+                                if (nextPaths.length === 0) {
+                                    paths.push([stepObj]);
+                                } else {
+                                    for (const np of nextPaths) {
+                                        paths.push([stepObj, ...np]);
+                                    }
+                                }
+                            }
+                        }
+                        step++;
+                    }
+                }
+            }
+
+            return paths;
+        }
+
+        // --- STREAMING_CHUNK:Implementando a Lei da Maioria... ---
+        // Calcula as capturas disponíveis para o jogador que está a atuar, aplicando a "Lei da Maioria"
+        function updateForcedCaptures(player) {
+            const tempBoard = boardState.map(row => [...row]);
+            let allPaths = [];
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const piece = tempBoard[r][c];
+                    const isPieceOfPlayer = (player === PLAYER_LIGHT && piece > 0) || (player === PLAYER_DARK && piece < 0);
+                    if (isPieceOfPlayer) {
+                        const paths = getCapturePathsFrom(r, c, tempBoard, player);
+                        allPaths.push(...paths);
+                    }
+                }
+            }
+
+            if (allPaths.length === 0) {
+                forcedCaptures = [];
+                currentPaths = [];
+                return;
+            }
+
+            // Descobrir o número máximo de capturas alcançáveis
+            let maxLen = 0;
+            for (const path of allPaths) {
+                if (path.length > maxLen) {
+                    maxLen = path.length;
+                }
+            }
+
+            // Aplicar a Lei da Maioria: filtrar apenas caminhos que atingem o tamanho de capturas máximo (maxLen)
+            const maxPaths = allPaths.filter(path => path.length === maxLen);
+            currentPaths = maxPaths;
+
+            // Extrair primeiros passos elegíveis da lista de caminhos válidos
+            const firstSteps = [];
+            const seen = new Set();
+
+            for (const path of maxPaths) {
+                const step = path[0];
+                const key = `${step.from.r},${step.from.c}->${step.to.r},${step.to.c}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    firstSteps.push(step);
+                }
+            }
+
+            forcedCaptures = firstSteps;
+        }
+
+        // Devolve o próximo passo num combo se houver decisões já tomadas
+        function getNextStepsForCombo() {
+            const matchingPaths = currentPaths.filter(path => {
+                if (path.length < movesMadeInTurn.length) return false;
+                for (let i = 0; i < movesMadeInTurn.length; i++) {
+                    if (path[i].from.r !== movesMadeInTurn[i].from.r || path[i].from.c !== movesMadeInTurn[i].from.c) return false;
+                    if (path[i].to.r !== movesMadeInTurn[i].to.r || path[i].to.c !== movesMadeInTurn[i].to.c) return false;
+                }
+                return true;
+            });
+
+            const nextSteps = [];
+            const seen = new Set();
+            for (const path of matchingPaths) {
+                if (path.length > movesMadeInTurn.length) {
+                    const nextStep = path[movesMadeInTurn.length];
+                    const key = `${nextStep.from.r},${nextStep.from.c}->${nextStep.to.r},${nextStep.to.c}`;
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        nextSteps.push(nextStep);
+                    }
+                }
+            }
+            return nextSteps;
+        }
+
+        // --- STREAMING_CHUNK:Renderizando a grelha de tabuleiro no ecrã... ---
+        // Renderizar dinamicamente o tabuleiro premium e os cemitérios
+        function updateUI() {
+            // Contagem de peças no tabuleiro
+            let lightCount = 0;
+            let darkCount = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = boardState[r][c];
+                    if (p > 0) lightCount++;
+                    if (p < 0) darkCount++;
+                }
+            }
+
+            // Atualização dos cemitérios laterais
+            const lightLost = 12 - lightCount;
+            const darkLost = 12 - darkCount;
+
+            document.getElementById('lightLostCount').textContent = `${lightLost} / 12`;
+            document.getElementById('darkLostCount').textContent = `${darkLost} / 12`;
+
+            const lightCemetery = document.getElementById('lightCemetery');
+            lightCemetery.innerHTML = '';
+            for (let i = 0; i < lightLost; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'w-3 h-3 rounded-full bg-slate-300 border border-slate-400 opacity-60';
+                lightCemetery.appendChild(dot);
+            }
+
+            const darkCemetery = document.getElementById('darkCemetery');
+            darkCemetery.innerHTML = '';
+            for (let i = 0; i < darkLost; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'w-3 h-3 rounded-full bg-slate-800 border border-slate-900 opacity-60';
+                darkCemetery.appendChild(dot);
+            }
+
+            // Indicador de Turnos e Alertas de Combo
+            if (currentTurn === PLAYER_LIGHT) {
+                document.getElementById('turnColorBall').className = "w-4.5 h-4.5 rounded-full bg-slate-100 border border-slate-300 inline-block shadow-md";
+                document.getElementById('turnText').textContent = "Tua Vez (Claras)";
+            } else {
+                document.getElementById('turnColorBall').className = "w-4.5 h-4.5 rounded-full bg-slate-950 border border-slate-700 inline-block shadow-md";
+                document.getElementById('turnText').textContent = gameMode === 'ai' ? "A pensar..." : "Vez das Escuras";
+            }
+
+            const comboBadge = document.getElementById('comboBadge');
+            if (comboPiece) {
+                comboBadge.classList.remove('hidden');
+                comboBadge.querySelector('span:last-child').textContent = `COMBO: ${movesMadeInTurn.length}º SALTO!`;
+            } else {
+                comboBadge.classList.add('hidden');
+            }
+
+            // Grelha do Tabuleiro
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const square = document.createElement('div');
+                    const isDark = (r + c) % 2 === 1;
+                    square.className = `w-full h-full flex items-center justify-center relative select-none ${isDark ? 'square-dark-style' : 'square-light-style'}`;
+                    square.dataset.r = r;
+                    square.dataset.c = c;
+
+                    // Exibir peça se houver
+                    const val = boardState[r][c];
+                    if (val !== EMPTY) {
+                        const pEl = document.createElement('div');
+                        const isKing = Math.abs(val) === 2;
+                        const isLight = val > 0;
+
+                        pEl.className = `piece w-[78%] h-[78%] rounded-full relative flex items-center justify-center ${isLight ? 'piece-light' : 'piece-dark'} ${isKing ? 'is-king' : ''}`;
+
+                        if (isKing) {
+                            pEl.innerHTML = `
+                                <svg class="w-1/2 h-1/2 text-yellow-300 king-crown" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M5 4a2 2 0 012 2v6h6V6a2 2 0 114 0v10a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/>
+                                </svg>
+                            `;
+                        } else {
+                            pEl.innerHTML = `
+                                <div class="w-2/3 h-2/3 rounded-full border border-black/10 flex items-center justify-center">
+                                    <div class="w-1/2 h-1/2 rounded-full border border-black/5"></div>
+                                </div>
+                            `;
+                        }
+
+                        // Verificar se esta peça está no meio de um combo (com pulse de aviso)
+                        if (comboPiece && comboPiece.r === r && comboPiece.c === c) {
+                            pEl.classList.add('combo-active-piece');
+                        }
+
+                        // Verificar se esta peça foi "morta" neste lance, para indicar visualmente
+                        const isDead = capturedInTurn.some(cap => cap.r === r && cap.c === c);
+                        if (isDead) {
+                            pEl.classList.add('piece-marked-dead');
+                        }
+
+                        // Destacar peças ativas que podem fazer movimentos válidos
+                        if (!selectedPiece && !gameOver && (gameMode === 'pvp' || currentTurn === PLAYER_LIGHT)) {
+                            const isPieceTurn = (currentTurn === PLAYER_LIGHT && isLight) || (currentTurn === PLAYER_DARK && !isLight);
+                            if (isPieceTurn) {
+                                if (forcedCaptures.length > 0) {
+                                    const canForced = forcedCaptures.some(cap => cap.from.r === r && cap.from.c === c);
+                                    if (canForced) pEl.classList.add('ring-4', 'ring-emerald-400/80', 'cursor-pointer');
+                                } else {
+                                    const moves = getValidMovesForPiece(r, c);
+                                    if (moves.length > 0) pEl.classList.add('hover:scale-105', 'cursor-pointer');
+                                }
+                            }
+                        }
+
+                        // Se estiver selecionada, aplicar rebordo brilhante
+                        if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                            pEl.classList.add('ring-4', 'ring-amber-500', 'scale-105');
+                        }
+
+                        square.appendChild(pEl);
+                    }
+
+                    // Se houver peça selecionada, destacar destinos válidos
+                    if (selectedPiece) {
+                        const moves = comboPiece ? 
+                            forcedCaptures.filter(cap => cap.from.r === selectedPiece.r && cap.from.c === selectedPiece.c) : 
+                            getValidMovesForPiece(selectedPiece.r, selectedPiece.c);
+
+                        const isMoveTarget = moves.some(m => m.to.r === r && m.to.c === c);
+                        if (isMoveTarget) {
+                            const dot = document.createElement('div');
+                            dot.className = "w-5 h-5 rounded-full bg-emerald-500/80 border-2 border-emerald-300 pointer-events-none hover:bg-emerald-400/90 transition-all";
+                            square.appendChild(dot);
+                            square.classList.add('bg-emerald-500/10');
+                        }
+                    }
+
+                    boardEl.appendChild(square);
+                }
+            }
+        }
+
+        // --- STREAMING_CHUNK:Processamento de jogadas normais de deslocamento... ---
+        // Tratar movimentos sem capturas
+        function getNormalMovesForPiece(r, c) {
+            const val = boardState[r][c];
+            if (val === EMPTY) return [];
+
+            const isKing = Math.abs(val) === 2;
+            const playerSign = val > 0 ? 1 : -1;
+            const moves = [];
+            const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+            if (!isKing) {
+                // Peça comum desloca-se apenas para a frente
+                const forwardDirs = playerSign > 0 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
+                for (const [dr, dc] of forwardDirs) {
+                    const tr = r + dr;
+                    const tc = c + dc;
+                    if (isValidCoords(tr, tc) && boardState[tr][tc] === EMPTY) {
+                        moves.push({ from: { r, c }, to: { r: tr, c: tc }, captured: null });
+                    }
+                }
+            } else {
+                // Damas andam qualquer número de casas livres
+                for (const [dr, dc] of dirs) {
+                    let step = 1;
+                    while (isValidCoords(r + step * dr, c + step * dc)) {
+                        const tr = r + step * dr;
+                        const tc = c + step * dc;
+                        if (boardState[tr][tc] === EMPTY) {
+                            moves.push({ from: { r, c }, to: { r: tr, c: tc }, captured: null });
+                        } else {
+                            break;
+                        }
+                        step++;
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function getValidMovesForPiece(r, c) {
+            if (forcedCaptures.length > 0) {
+                return forcedCaptures.filter(cap => cap.from.r === r && cap.from.c === c);
+            }
+            return getNormalMovesForPiece(r, c);
+        }
+
+        function isValidCoords(r, c) {
+            return r >= 0 && r < 8 && c >= 0 && c < 8;
+        }
+
+        // --- STREAMING_CHUNK:Execução e cálculo de lances... ---
+        // Aplicar a jogada efetuada
+        function makeMove(move) {
+            const { from, to, captured } = move;
+            const val = boardState[from.r][from.c];
+
+            // Mudar a peça de coordenada
+            boardState[to.r][to.c] = val;
+            boardState[from.r][from.c] = EMPTY;
+
+            movesMadeInTurn.push(move);
+
+            if (captured) {
+                capturedInTurn.push(captured);
+                // Nota: A peça não é removida fisicamente até ao fim do combo (regras oficiais)
+                SFX.playCapture(movesMadeInTurn.length);
+            } else {
+                SFX.playMove();
+            }
+
+            // Calcular próximos saltos no combo para continuar o lance de captura
+            const nextSteps = getNextStepsForCombo();
+            if (nextSteps.length > 0) {
+                forcedCaptures = nextSteps;
+                comboPiece = to;
+                selectedPiece = to;
+                updateUI();
+
+                // Caso seja o computador no comando do combo, processar salto subsequente
+                if (currentTurn === PLAYER_DARK && gameMode === 'ai') {
+                    setTimeout(() => executeAIMove(), 600);
+                }
+            } else {
+                // Combo terminado! Limpar tabuleiro e rodar turnos
+                endTurn(move.to);
+            }
+        }
+
+        // Limpeza de fim de turno ativa
+        function endTurn(lastPos) {
+            // Eliminar definitivamente do tabuleiro todas as peças capturadas durante o combo
+            for (const cap of capturedInTurn) {
+                boardState[cap.r][cap.c] = EMPTY;
+            }
+
+            // Verificar se houve promoção a dama para a peça que encerrou o movimento na última fileira
+            const pieceVal = boardState[lastPos.r][lastPos.c];
+            let promoted = false;
+
+            if (pieceVal === LIGHT && lastPos.r === 0) {
+                boardState[lastPos.r][lastPos.c] = LIGHT_KING;
+                promoted = true;
+            } else if (pieceVal === DARK && lastPos.r === 7) {
+                boardState[lastPos.r][lastPos.c] = DARK_KING;
+                promoted = true;
+            }
+
+            if (promoted) {
+                SFX.playKing();
+                logMove(`${currentTurn === PLAYER_LIGHT ? 'Claras' : 'Escuras'} promoveram a Dama em ${getCoordsLabel(lastPos)}`);
+            } else {
+                // Registar histórico das jogadas realizadas
+                const pName = Math.abs(pieceVal) === 2 ? "Dama" : "Comum";
+                const sideName = currentTurn === PLAYER_LIGHT ? "Claras" : "Escuras";
+                
+                if (capturedInTurn.length > 0) {
+                    logMove(`${sideName} (${pName}): Capturou ${capturedInTurn.length} peça(s) via ${getCoordsLabel(lastPos)}`);
+                } else {
+                    const firstStep = movesMadeInTurn[0];
+                    logMove(`${sideName} (${pName}): ${getCoordsLabel(firstStep.from)} ➔ ${getCoordsLabel(lastPos)}`);
+                }
+            }
+
+            // Resetar estados do turno
+            capturedInTurn = [];
+            movesMadeInTurn = [];
+            comboPiece = null;
+            selectedPiece = null;
+
+            // Mudar jogador do turno
+            currentTurn = currentTurn === PLAYER_LIGHT ? PLAYER_DARK : PLAYER_LIGHT;
+            checkTurnActions();
+        }
+
+        // Verifica ações e integridade após mudança de turno
+        function checkTurnActions() {
+            updateForcedCaptures(currentTurn);
+
+            const hasMoves = hasAnyMoves(currentTurn);
+            if (!hasMoves) {
+                endGame(currentTurn === PLAYER_LIGHT ? PLAYER_DARK : PLAYER_LIGHT);
+                return;
+            }
+
+            updateUI();
+
+            if (currentTurn === PLAYER_DARK && gameMode === 'ai' && !gameOver) {
+                setTimeout(() => executeAIMove(), 800);
+            }
+        }
+
+        function hasAnyMoves(player) {
+            if (forcedCaptures.length > 0) return true;
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const piece = boardState[r][c];
+                    const isPieceOfPlayer = (player === PLAYER_LIGHT && piece > 0) || (player === PLAYER_DARK && piece < 0);
+                    if (isPieceOfPlayer && getNormalMovesForPiece(r, c).length > 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // --- STREAMING_CHUNK:Processando decisões da IA Inteligente... ---
+        // Algoritmo de Inteligência Artificial para escolher o melhor movimento disponível
+        function executeAIMove() {
+            if (gameOver) return;
+
+            let moveChoice = null;
+
+            if (forcedCaptures.length > 0) {
+                // IA obrigada a saltar.
+                const validCaps = comboPiece ? 
+                    forcedCaptures.filter(cap => cap.from.r === comboPiece.r && cap.from.c === comboPiece.c) : 
+                    forcedCaptures;
+                
+                moveChoice = selectBestMove(validCaps, true);
+            } else {
+                // Jogadas normais
+                let allNormal = [];
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        if (boardState[r][c] < 0) {
+                            allNormal.push(...getNormalMovesForPiece(r, c));
+                        }
+                    }
+                }
+                if (allNormal.length === 0) return;
+                moveChoice = selectBestMove(allNormal, false);
+            }
+
+            if (moveChoice) {
+                makeMove(moveChoice);
+            }
+        }
+
+        function selectBestMove(movesList, isCapture) {
+            if (aiDifficulty === 'easy') {
+                return movesList[Math.floor(Math.random() * movesList.length)];
+            }
+
+            let scoredMoves = movesList.map(move => {
+                let score = 0;
+                
+                const pieceVal = boardState[move.from.r][move.from.c];
+                // Incentivo a coroar Dama
+                if (pieceVal === DARK && move.to.r === 7) score += 60;
+
+                if (isCapture) {
+                    const targetVal = boardState[move.captured.r][move.captured.c];
+                    score += Math.abs(targetVal) === 2 ? 40 : 20;
+                }
+
+                // Proteção básica no modo Difícil (Evitar cair em armadilhas de captura direta)
+                if (aiDifficulty === 'hard') {
+                    const simBoard = boardState.map(row => [...row]);
+                    simBoard[move.to.r][move.to.c] = simBoard[move.from.r][move.from.c];
+                    simBoard[move.from.r][move.from.c] = EMPTY;
+                    if (move.captured) simBoard[move.captured.r][move.captured.c] = EMPTY;
+
+                    if (isExposedToCapture(simBoard, move.to.r, move.to.c)) {
+                        score -= 30;
+                    }
+                    if (move.from.r === 0) {
+                        score -= 8; // Manter a linha de defesa intacta sempre que possível
+                    }
+                }
+
+                score += Math.random() * 6; // Pequeno multiplicador aleatório de desempate
+                return { move, score };
+            });
+
+            scoredMoves.sort((a, b) => b.score - a.score);
+            return scoredMoves[0].move;
+        }
+
+        function isExposedToCapture(simBoard, targetR, targetC) {
+            const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+            for (const [dr, dc] of dirs) {
+                const oppR = targetR + dr;
+                const oppC = targetC + dc;
+                const landR = targetR - dr;
+                const landC = targetC - dc;
+
+                if (isValidCoords(oppR, oppC) && isValidCoords(landR, landC)) {
+                    const oppPiece = simBoard[oppR][oppC];
+                    const landPiece = simBoard[landR][landC];
+                    if (oppPiece > 0 && landPiece === EMPTY) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // --- STREAMING_CHUNK:Apoios de histórico, som e interface... ---
+        // Auxiliares de interface e registos
+        function logMove(text) {
+            const p = document.createElement('p');
+            p.className = "py-1.5 border-b border-slate-800/40 hover:bg-slate-900/30 transition-all";
+            p.textContent = text;
+            const history = document.getElementById('moveHistory');
+            history.appendChild(p);
+            history.scrollTop = history.scrollHeight;
+        }
+
+        function getCoordsLabel(coords) {
+            const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+            const rows = ['8', '7', '6', '5', '4', '3', '2', '1'];
+            return `${cols[coords.c]}${rows[coords.r]}`;
+        }
+
+        // Troca de temas estéticos
+        function setTheme(theme) {
+            document.body.className = "bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between font-sans transition-all duration-300";
+            document.body.classList.add(`theme-${theme}`);
+
+            // Atualizar cor ativa nos botões seletores do cabeçalho
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                btn.className = "px-2.5 py-1 rounded-lg hover:text-white transition-all theme-btn font-semibold text-slate-400";
+            });
+            document.getElementById(`btn-theme-${theme}`).className = "px-2.5 py-1 rounded-lg hover:text-white transition-all theme-btn font-semibold text-amber-400";
+        }
+
+        // --- EVENTOS DO TABULEIRO ---
+        boardEl.addEventListener('click', (e) => {
+            if (gameOver) return;
+            if (gameMode === 'ai' && currentTurn === PLAYER_DARK) return;
+
+            const cell = e.target.closest('[data-r]');
+            if (!cell) return;
+
+            const r = parseInt(cell.dataset.r);
+            const c = parseInt(cell.dataset.c);
+            const piece = boardState[r][c];
+
+            const isMyPiece = (currentTurn === PLAYER_LIGHT && piece > 0) || (currentTurn === PLAYER_DARK && piece < 0);
+            
+            if (isMyPiece) {
+                if (comboPiece) return; // Forçado a terminar combo com a peça ativa ativa
+
+                const moves = getValidMovesForPiece(r, c);
+                if (moves.length > 0) {
+                    selectedPiece = { r, c };
+                    updateUI();
+                }
+                return;
+            }
+
+            if (selectedPiece && piece === EMPTY) {
+                const moves = comboPiece ? 
+                    forcedCaptures.filter(cap => cap.from.r === selectedPiece.r && cap.from.c === selectedPiece.c) : 
+                    getValidMovesForPiece(selectedPiece.r, selectedPiece.c);
+
+                const validMove = moves.find(m => m.to.r === r && m.to.c === c);
+                if (validMove) {
+                    makeMove(validMove);
+                } else {
+                    if (!comboPiece) {
+                        selectedPiece = null;
+                        updateUI();
+                    }
+                }
+            }
+        });
+
+        // --- CONFIGURAÇÃO DE NOVO JOGO ---
+        function initGame() {
+            boardState = Array(8).fill(null).map(() => Array(8).fill(EMPTY));
+            currentTurn = PLAYER_LIGHT;
+            selectedPiece = null;
+            comboPiece = null;
+            capturedInTurn = [];
+            movesMadeInTurn = [];
+            gameOver = false;
+
+            // Colocar pretas no topo
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if ((r + c) % 2 === 1) boardState[r][c] = DARK;
+                }
+            }
+
+            // Colocar claras na base
+            for (let r = 5; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if ((r + c) % 2 === 1) boardState[r][c] = LIGHT;
+                }
+            }
+
+            const difficultyContainer = document.getElementById('aiDifficultyContainer');
+            if (gameMode === 'ai') {
+                difficultyContainer.classList.remove('hidden');
+                document.getElementById('moveHistory').innerHTML = `<p class="text-amber-500 font-bold mb-1">Partida iniciada contra a IA!</p>`;
+            } else {
+                difficultyContainer.classList.add('hidden');
+                document.getElementById('moveHistory').innerHTML = `<p class="text-amber-500 font-bold mb-1">Duelo amigável iniciado!</p>`;
+            }
+
+            updateUI();
+            checkTurnActions();
+        }
+
+        function endGame(winner) {
+            gameOver = true;
+            const modal = document.getElementById('modalFimJogo');
+            const title = document.getElementById('winTitle');
+            const msg = document.getElementById('winMessage');
+
+            modal.classList.remove('hidden');
+            
+            if (winner === PLAYER_LIGHT) {
+                title.textContent = "Vitória Clara!";
+                title.className = "text-3xl font-black text-amber-400 mb-2";
+                msg.textContent = "Excelente exibição estratégica! Conseguiste derrotar as pretas.";
+                logMove("★ FIM: Vitória das Claras!");
+            } else {
+                title.textContent = gameMode === 'ai' ? "A IA Venceu!" : "Vitória Escura!";
+                title.className = "text-3xl font-black text-slate-400 mb-2";
+                msg.textContent = gameMode === 'ai' ? "A Inteligência Artificial levou a melhor desta vez. Tenta novamente!" : "Parabéns! Vitória indiscutível das pretas.";
+                logMove("★ FIM: Vitória das Escuras!");
+            }
+        }
+
+        // --- CONTROLOS ADICIONAIS DA INTERFACE ---
+        btnSound.addEventListener('click', () => {
+            SFX.muted = !SFX.muted;
+            if (SFX.muted) {
+                soundOnIcon.classList.add('hidden');
+                soundOffIcon.classList.remove('hidden');
+            } else {
+                soundOnIcon.classList.remove('hidden');
+                soundOffIcon.classList.add('hidden');
+                SFX.init();
+            }
+        });
+
+        btnRegras.addEventListener('click', () => {
+            modalRegras.classList.remove('hidden');
+            setTimeout(() => {
+                modalRegras.classList.remove('opacity-0');
+                modalRegras.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        });
+
+        function hideRegrasModal() {
+            modalRegras.classList.add('opacity-0');
+            modalRegras.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modalRegras.classList.add('hidden');
+            }, 300);
+        }
+
+        btnCloseRegras.addEventListener('click', hideRegrasModal);
+        btnFecharModal.addEventListener('click', hideRegrasModal);
+
+        btnFecharFim.addEventListener('click', () => {
+            document.getElementById('modalFimJogo').classList.add('hidden');
+        });
+
+        btnJogarNovamente.addEventListener('click', () => {
+            document.getElementById('modalFimJogo').classList.add('hidden');
+            initGame();
+        });
+
+        document.querySelectorAll('input[name="gameMode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                gameMode = e.target.value;
+                initGame();
+            });
+        });
+
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.className = "diff-btn py-1.5 text-xs font-bold rounded-lg border border-transparent text-slate-400 hover:text-slate-200 transition-all";
+                });
+                e.target.className = "diff-btn py-1.5 text-xs font-bold rounded-lg border border-transparent bg-amber-500/20 text-amber-400 transition-all";
+                aiDifficulty = e.target.dataset.diff;
+                initGame();
+            });
+        });
+
+        btnNovoJogo.addEventListener('click', () => {
+            initGame();
+        });
+
+        // Inicialização Global
+        window.onload = function() {
+            initGame();
+        };
+    </script>
+</body>
+</html>
